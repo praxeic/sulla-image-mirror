@@ -1,0 +1,48 @@
+name: Copy Sulla images to Praxeic
+on:
+  workflow_dispatch:
+    inputs:
+      images:
+        description: "Space-separated image names (blank = all 10)"
+        required: false
+        default: ""
+permissions:
+  contents: read
+  packages: write
+jobs:
+  copy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      matrix:
+        image: [sulla-accounts, sulla-agent, sulla-files, sulla-files-fuse, sulla-postgres, sulla-relay, sulla-threat-proxy, sulla-tools, sulla-vault, sulla-workflows]
+    steps:
+      - name: Skip if not selected
+        id: sel
+        run: |
+          if [ -z "${{ inputs.images }}" ] || echo " ${{ inputs.images }} " | grep -q " ${{ matrix.image }} "; then echo "run=1" >> "$GITHUB_OUTPUT"; fi
+      - name: Install crane
+        if: steps.sel.outputs.run == '1'
+        run: |
+          curl -sL https://github.com/google/go-containerregistry/releases/download/v0.20.2/go-containerregistry_Linux_x86_64.tar.gz | tar -xz -C /usr/local/bin crane
+          crane version
+      - name: Log in to ghcr.io
+        if: steps.sel.outputs.run == '1'
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | crane auth login ghcr.io -u "${{ github.actor }}" --password-stdin
+      - name: Copy every tag
+        if: steps.sel.outputs.run == '1'
+        env:
+          SRC: ghcr.io/merchantprotocol/${{ matrix.image }}
+          DST: ghcr.io/praxeic/${{ matrix.image }}
+        run: |
+          crane ls "$SRC" > tags.txt
+          echo "Tags to copy: $(wc -l < tags.txt)"
+          set +e
+          cat tags.txt | xargs -P 8 -I{} sh -c 'crane copy "$SRC:{}" "$DST:{}" >/dev/null 2>err-{}.log && echo ok {} || echo FAIL {}' > results.txt
+          ok=$(grep -c '^ok ' results.txt); bad=$(grep -c '^FAIL ' results.txt)
+          echo "Copied: $ok  Failed: $bad"
+          grep '^FAIL ' results.txt | head -50
+          for f in err-*.log; do [ -s "$f" ] && { echo "== $f"; head -5 "$f"; }; done 2>/dev/null | head -60
+          crane ls "$DST" | wc -l
+          [ "$bad" -eq 0 ]
