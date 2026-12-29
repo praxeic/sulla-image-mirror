@@ -39,10 +39,10 @@ jobs:
           crane ls "$SRC" > tags.txt
           echo "Tags to copy: $(wc -l < tags.txt)"
           set +e
-          cat tags.txt | xargs -P 8 -I{} sh -c 'crane copy "$SRC:{}" "$DST:{}" >/dev/null 2>err-{}.log && echo ok {} || echo FAIL {}' > results.txt
+          cat tags.txt | xargs -P 6 -I{} sh -c 'for n in 1 2 3 4 5; do crane copy "$SRC:{}" "$DST:{}" >/dev/null 2>err-{}.log && { echo ok {}; exit 0; }; sleep $((n*5)); done; echo FAIL {}' > results.txt
           ok=$(grep -c '^ok ' results.txt); bad=$(grep -c '^FAIL ' results.txt)
           echo "Copied: $ok  Failed: $bad"
           grep '^FAIL ' results.txt | head -50
-          for f in err-*.log; do [ -s "$f" ] && { echo "== $f"; head -5 "$f"; }; done 2>/dev/null | head -60
+          for t in $(grep '^FAIL ' results.txt | awk '{print $2}' | head -10); do echo "== $t"; tail -3 "err-$t.log"; done
           crane ls "$DST" | wc -l
           [ "$bad" -eq 0 ]
