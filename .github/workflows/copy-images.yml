@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       images:
-        description: "Space-separated image names (blank = all 10)"
+        description: "Space-separated image names (blank = all 13)"
         required: false
         default: ""
 permissions:
@@ -16,7 +16,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        image: [sulla-accounts, sulla-agent, sulla-files, sulla-files-fuse, sulla-postgres, sulla-relay, sulla-threat-proxy, sulla-tools, sulla-vault, sulla-workflows]
+        image: [sulla-accounts, sulla-agent, sulla-files, sulla-files-fuse, sulla-postgres, sulla-relay, sulla-threat-proxy, sulla-tools, sulla-vault, sulla-workflows, sulla-shell-runtime, sulla-python-runtime, sulla-node-runtime]
     steps:
       - name: Skip if not selected
         id: sel
